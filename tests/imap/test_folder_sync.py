@@ -3,8 +3,10 @@ from threading import BoundedSemaphore
 from typing import Never
 
 import pytest
+from imapclient.exceptions import LoginError
 from sqlalchemy.orm.exc import ObjectDeletedError
 
+from inbox.exceptions import GmailDisabledError
 from inbox.mailsync.backends.base import MailsyncDone
 from inbox.mailsync.backends.gmail import GmailFolderSyncEngine
 from inbox.mailsync.backends.imap.generic import (
@@ -278,6 +280,54 @@ def test_handle_uidinvalid_loops(
         folder_sync_engine._run()
 
     assert len(uidinvalid_count) == MAX_UIDINVALID_RESYNCS + 1
+
+
+def test_folder_sync_engine_stops_when_gmail_is_disabled(
+    db, default_account, all_mail_folder, monkeypatch
+) -> None:
+    def raise_gmail_disabled(self) -> Never:
+        raise GmailDisabledError(LoginError("Lookup failed 1234-test"))
+
+    def fail_on_retry(*args, **kwargs) -> Never:
+        pytest.fail("The engine retried the Gmail error instead of stopping.")
+
+    monkeypatch.setattr(
+        "inbox.mailsync.backends.imap.generic.FolderSyncEngine.poll",
+        raise_gmail_disabled,
+    )
+    # The retry loop sleeps only after a failed attempt.
+    monkeypatch.setattr("inbox.interruptible_threading.sleep", fail_on_retry)
+
+    # The engine loads its state from the database when it starts.
+    all_mail_folder.imapsyncstatus.state = "poll"
+    db.session.commit()
+
+    folder_sync_engine = GmailFolderSyncEngine(
+        default_account.id,
+        default_account.namespace.id,
+        all_mail_folder.name,
+        default_account.email_address,
+        "gmail",
+        BoundedSemaphore(1),
+    )
+
+    with pytest.raises(MailsyncDone):
+        folder_sync_engine._run()
+
+    db.session.refresh(default_account)
+    assert default_account.sync_should_run is False
+    assert default_account.sync_state == "invalid"
+    assert (
+        default_account._sync_status["sync_disabled_reason"] == "imap disabled"
+    )
+    assert (
+        default_account._sync_status["sync_error"]["message"]
+        == "Lookup failed 1234-test"
+    )
+    assert (
+        default_account._sync_status["sync_error"]["exception"]
+        == "inbox.exceptions.GmailDisabledError: Lookup failed 1234-test\n"
+    )
 
 
 def raise_imap_error(self) -> Never:

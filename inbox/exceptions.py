@@ -30,11 +30,11 @@ class GmailSettingError(ValidationError):
     pass
 
 
-class GmailDisabledError(Exception):
+class IMAPDisabledError(Exception):
     pass
 
 
-class IMAPDisabledError(Exception):
+class GmailDisabledError(IMAPDisabledError):
     pass
 
 

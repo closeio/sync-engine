@@ -153,7 +153,11 @@ def index():  # type: ignore[no-untyped-def]  # noqa: ANN201
                 elif folder_status_id == EVENT_SYNC_FOLDER_ID:
                     events_alive = folder_status.alive
 
-            email_alive = all(f["alive"] for f in account_folder_data.values())
+            # An account without folder sync rows did not start to sync any
+            # folder, so its email sync is not alive.
+            email_alive = bool(account_folder_data) and all(
+                f["alive"] for f in account_folder_data.values()
+            )
 
             alive = True
             if account.sync_email and not email_alive:

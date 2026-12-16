@@ -137,61 +137,49 @@ def index():  # type: ignore[no-untyped-def]  # noqa: ANN201
         data = []
 
         for account in accounts:
-            if account.id in heartbeat:
-                account_heartbeat = heartbeat[account.id]
-                account_folder_data = folder_data[account.id]
-                account_calendar_data = calendar_data[account.id]
+            account_heartbeat = heartbeat[account.id]
+            account_folder_data = folder_data[account.id]
+            account_calendar_data = calendar_data[account.id]
 
-                events_alive = False
+            events_alive = False
 
-                for folder_status in account_heartbeat.folders:
-                    folder_status_id = int(folder_status.id)
-                    if folder_status_id in account_folder_data:
-                        account_folder_data[folder_status_id].update({
-                            "alive": folder_status.alive,
-                            "heartbeat_at": folder_status.timestamp,
-                        })
-                    elif folder_status_id == EVENT_SYNC_FOLDER_ID:
-                        events_alive = folder_status.alive
+            for folder_status in account_heartbeat.folders:
+                folder_status_id = int(folder_status.id)
+                if folder_status_id in account_folder_data:
+                    account_folder_data[folder_status_id].update({
+                        "alive": folder_status.alive,
+                        "heartbeat_at": folder_status.timestamp,
+                    })
+                elif folder_status_id == EVENT_SYNC_FOLDER_ID:
+                    events_alive = folder_status.alive
 
-                email_alive = all(
-                    f["alive"] for f in account_folder_data.values()
-                )
+            email_alive = all(f["alive"] for f in account_folder_data.values())
 
-                alive = True
-                if account.sync_email and not email_alive:
-                    alive = False
-                if account.sync_events and not events_alive:
-                    alive = False
-
-                email_initial_sync = any(
-                    f["state"] == "initial"
-                    for f in account_folder_data.values()
-                )
-                events_initial_sync = any(
-                    c["state"] == "initial" for c in account_calendar_data
-                )
-                initial_sync = email_initial_sync or events_initial_sync
-
-                total_uids = sum(
-                    f["remote_uid_count"] or 0
-                    for f in account_folder_data.values()
-                )
-                remaining_uids = sum(
-                    f["download_uid_count"] or 0
-                    for f in account_folder_data.values()
-                )
-                if total_uids:
-                    progress = (
-                        100.0 / total_uids * (total_uids - remaining_uids)
-                    )
-                else:
-                    progress = None
-            else:
+            alive = True
+            if account.sync_email and not email_alive:
                 alive = False
-                email_initial_sync = None
-                events_initial_sync = None
-                initial_sync = None
+            if account.sync_events and not events_alive:
+                alive = False
+
+            email_initial_sync = any(
+                f["state"] == "initial" for f in account_folder_data.values()
+            )
+            events_initial_sync = any(
+                c["state"] == "initial" for c in account_calendar_data
+            )
+            initial_sync = email_initial_sync or events_initial_sync
+
+            total_uids = sum(
+                f["remote_uid_count"] or 0
+                for f in account_folder_data.values()
+            )
+            remaining_uids = sum(
+                f["download_uid_count"] or 0
+                for f in account_folder_data.values()
+            )
+            if total_uids:
+                progress = 100.0 / total_uids * (total_uids - remaining_uids)
+            else:
                 progress = None
 
             sync_status = account.sync_status
@@ -220,8 +208,8 @@ def index():  # type: ignore[no-untyped-def]  # noqa: ANN201
                     "namespace_private_id": account.namespace.id,
                     "account_id": account.public_id,
                     "namespace_id": account.namespace.public_id,
-                    "events_alive": events_alive,  # type: ignore[possibly-undefined]
-                    "email_alive": email_alive,  # type: ignore[possibly-undefined]
+                    "events_alive": events_alive,
+                    "email_alive": email_alive,
                     "alive": alive,
                     "email_initial_sync": email_initial_sync,
                     "events_initial_sync": events_initial_sync,

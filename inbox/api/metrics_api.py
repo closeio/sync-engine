@@ -217,11 +217,10 @@ def index():  # type: ignore[no-untyped-def]  # noqa: ANN201
                     "provider_name": account.provider,
                     "email_address": account.email_address,
                     "folders": sorted(
-                        folder_data[account.id].values(),
-                        key=itemgetter("name"),
+                        account_folder_data.values(), key=itemgetter("name")
                     ),
                     "calendars": sorted(
-                        calendar_data[account.id], key=itemgetter("name")
+                        account_calendar_data, key=itemgetter("name")
                     ),
                     "sync_email": account.sync_email,
                     "sync_events": account.sync_events,

@@ -3,7 +3,9 @@ from unittest import mock
 
 import pytest
 
+from inbox.heartbeat.store import HeartbeatStatusProxy
 from inbox.ignition import redis_txn
+from inbox.models.backends.imap import ImapFolderSyncStatus
 from inbox.models.namespace import Namespace
 from tests.util.base import add_fake_message
 
@@ -103,3 +105,27 @@ def test_metrics_index_busted_account(
         default_account_metrics["namespace_private_id"]
         == default_account.namespace.id
     )
+
+
+def test_metrics_account_with_email_sync_and_live_folder_is_running(
+    db, test_client, default_account, folder
+) -> None:
+    default_account.sync_email = True
+    default_account.sync_events = False
+    default_account.sync_started()
+    db.session.add(
+        ImapFolderSyncStatus(
+            account_id=default_account.id, folder=folder, state="poll"
+        )
+    )
+    db.session.commit()
+    HeartbeatStatusProxy(default_account.id, folder.id).publish()
+
+    metrics = test_client.get(
+        f"/metrics?namespace_id={default_account.namespace.public_id}"
+    )
+
+    (account_metrics,) = metrics.json
+    assert account_metrics["email_alive"] is True
+    assert account_metrics["alive"] is True
+    assert account_metrics["sync_status"] == "running"

@@ -357,6 +357,9 @@ def _encode(  # type: ignore[no-untyped-def]  # noqa: D417
             "status": obj.status,
             "visibility": obj.visibility,
             "uid": obj.uid,
+            "last_modified": (
+                encode(obj.last_modified) if obj.last_modified else None
+            ),
             "calendar_event_link": obj.calendar_event_link,
             "conference_data": obj.conference_data,
         }

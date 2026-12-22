@@ -1,3 +1,4 @@
+import datetime
 import json
 
 from inbox.api.ns_api import API_VERSIONS
@@ -115,7 +116,15 @@ def test_api_create(db, api_client, calendar, default_account):
     assert e_resp_data["when"]["time"] == e_data["when"]["time"]
     assert "id" in e_resp_data
     e_id = e_resp_data["id"]
+    event = db.session.query(Event).filter_by(public_id=e_id).one()
+    event.last_modified = datetime.datetime(2025, 1, 1, tzinfo=datetime.UTC)
+    db.session.commit()
     e_get_resp = api_client.get_data("/events/" + e_id)
+    assert e_get_resp["last_modified"] == 1735689600
+    events = api_client.get_data("/events")
+    assert next(e for e in events if e["id"] == e_id)["last_modified"] == (
+        1735689600
+    )
 
     assert e_get_resp["object"] == "event"
     assert e_get_resp["account_id"] == default_account.namespace.public_id
